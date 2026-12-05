@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
   CalendarClock,
+  CalendarPlus,
   ChevronRight,
   Clock,
   Plus,
@@ -17,7 +19,9 @@ import { AppShell } from '@/components/AppShell';
 import { ManualSubscriptionModal } from '@/components/ManualSubscriptionModal';
 import { RailBadge } from '@/components/RailBadge';
 import { useAppState } from '@/context/AppStateContext';
+import { requestAndTriggerRenewalNotification } from '@/lib/alerts/notifications';
 import { formatINR, formatShortDate } from '@/lib/format';
+import { downloadTextFile, generateAllSubscriptionsIcs } from '@/lib/ics';
 import { CADENCE_LABELS, CATEGORY_LABELS } from '@/lib/types';
 
 const CategoryBreakdownChart = dynamic(
@@ -48,6 +52,17 @@ export default function DashboardPage() {
   } = useAppState();
 
   const [manualOpen, setManualOpen] = useState(false);
+  const [notifFeedback, setNotifFeedback] = useState<string | null>(null);
+
+  const handleExportAllIcs = () => {
+    const ics = generateAllSubscriptionsIcs(metrics.activeSubscriptions);
+    downloadTextFile('autopay-reminders.ics', ics, 'text/calendar;charset=utf-8');
+  };
+
+  const handleEnableReminders = async () => {
+    const res = await requestAndTriggerRenewalNotification(metrics.upcomingRenewals);
+    setNotifFeedback(res.message);
+  };
 
   if (!isHydrated) {
     return (
@@ -95,7 +110,7 @@ export default function DashboardPage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        {/* Page Header + Manual Add */}
+        {/* Page Header + Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
@@ -105,16 +120,45 @@ export default function DashboardPage() {
               Yearly and quarterly plans are normalized to monthly equivalents in your total.
             </p>
           </div>
-          <button
-            type="button"
-            id="btn-add-manual"
-            onClick={() => setManualOpen(true)}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Add manually
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              id="btn-export-all-ics"
+              onClick={handleExportAllIcs}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-3.5 py-2 text-xs font-semibold text-ink shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:text-sm"
+            >
+              <CalendarPlus className="h-4 w-4 text-accent" aria-hidden="true" />
+              Export all (.ics)
+            </button>
+            <button
+              type="button"
+              id="btn-enable-notifications"
+              onClick={() => void handleEnableReminders()}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-3.5 py-2 text-xs font-semibold text-ink shadow-sm transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:text-sm"
+            >
+              <Bell className="h-4 w-4 text-accent" aria-hidden="true" />
+              Reminders
+            </button>
+            <button
+              type="button"
+              id="btn-add-manual"
+              onClick={() => setManualOpen(true)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:text-sm"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add manually
+            </button>
+          </div>
         </div>
+
+        {notifFeedback && (
+          <div
+            role="status"
+            className="rounded-xl border border-accent-border bg-accent-soft px-4 py-2.5 text-xs font-medium text-ink"
+          >
+            {notifFeedback}
+          </div>
+        )}
 
         {/* 1. Header KPI Numbers */}
         <section

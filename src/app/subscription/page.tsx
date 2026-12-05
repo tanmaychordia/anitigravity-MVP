@@ -5,8 +5,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
+  CalendarPlus,
   Check,
+  ExternalLink,
   EyeOff,
+  LifeBuoy,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
@@ -14,6 +17,8 @@ import { AppShell } from '@/components/AppShell';
 import { RailBadge } from '@/components/RailBadge';
 import { useAppState } from '@/context/AppStateContext';
 import { formatFullDate, formatINR } from '@/lib/format';
+import { getCancelGuide } from '@/lib/guides/cancelGuides';
+import { downloadTextFile, generateSubscriptionIcs } from '@/lib/ics';
 import {
   CADENCE_LABELS,
   CATEGORY_LABELS,
@@ -30,6 +35,7 @@ function SubscriptionDetailContent() {
   const {
     isHydrated,
     subscriptions,
+    metrics,
     updateOverride,
     deleteManualSubscription,
   } = useAppState();
@@ -69,6 +75,20 @@ function SubscriptionDetailContent() {
     );
   }
 
+  const cancelGuide = getCancelGuide(sub.cancelGuideId);
+  const railFallbackGuide =
+    sub.rail === 'upi_autopay' && cancelGuide.id !== 'upi-autopay'
+      ? getCancelGuide('upi-autopay')
+      : sub.rail === 'card_si' && cancelGuide.id !== 'card-si'
+        ? getCancelGuide('card-si')
+        : null;
+
+  const handleExportIcs = () => {
+    const ics = generateSubscriptionIcs(sub);
+    const slug = sub.merchantName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    downloadTextFile(`${slug}-reminder.ics`, ics, 'text/calendar;charset=utf-8');
+  };
+
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     await updateOverride(sub.id, {
@@ -96,13 +116,27 @@ function SubscriptionDetailContent() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <Link
-        href="/dashboard"
-        className="inline-flex min-h-[36px] items-center gap-1.5 text-sm font-semibold text-accent hover:underline"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Back to dashboard
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          href="/dashboard"
+          className="inline-flex min-h-[36px] items-center gap-1.5 text-sm font-semibold text-accent hover:underline"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to dashboard
+        </Link>
+
+        {sub.status === 'active' && sub.nextDebitDate && (
+          <button
+            type="button"
+            id="btn-export-sub-ics"
+            onClick={handleExportIcs}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-surface px-3.5 py-2 text-xs font-semibold text-ink shadow-sm hover:bg-slate-50"
+          >
+            <CalendarPlus className="h-4 w-4 text-accent" aria-hidden="true" />
+            Add reminder (.ics)
+          </button>
+        )}
+      </div>
 
       {/* Header card */}
       <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm sm:p-6">
@@ -165,44 +199,119 @@ function SubscriptionDetailContent() {
         )}
 
         {/* Quick Keep / Plan to cancel / Not sure controls */}
-        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-          <span className="mr-1 text-xs font-semibold text-ink-muted">Your plan:</span>
-          <button
-            type="button"
-            id="btn-intent-keep"
-            onClick={() => void handleSetIntent('keep')}
-            className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              sub.userIntent === 'keep'
-                ? 'border-emerald-700 bg-emerald-700 text-white'
-                : 'border-slate-300 bg-white text-ink hover:bg-slate-50'
-            }`}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs font-semibold text-ink-muted">Your plan:</span>
+            <button
+              type="button"
+              id="btn-intent-keep"
+              onClick={() => void handleSetIntent('keep')}
+              className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                sub.userIntent === 'keep'
+                  ? 'border-emerald-700 bg-emerald-700 text-white'
+                  : 'border-slate-300 bg-white text-ink hover:bg-slate-50'
+              }`}
+            >
+              Keep
+            </button>
+            <button
+              type="button"
+              id="btn-intent-cancel"
+              onClick={() => void handleSetIntent('plan_to_cancel')}
+              className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                sub.userIntent === 'plan_to_cancel'
+                  ? 'border-red-700 bg-red-700 text-white'
+                  : 'border-slate-300 bg-white text-ink hover:bg-slate-50'
+              }`}
+            >
+              Plan to cancel
+            </button>
+            <button
+              type="button"
+              id="btn-intent-unsure"
+              onClick={() => void handleSetIntent('not_sure')}
+              className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                sub.userIntent === 'not_sure'
+                  ? 'border-amber-700 bg-amber-700 text-white'
+                  : 'border-slate-300 bg-white text-ink hover:bg-slate-50'
+              }`}
+            >
+              Not sure
+            </button>
+          </div>
+
+          {metrics.planToCancelCount > 0 && (
+            <p
+              data-testid="detail-savings-summary"
+              className="rounded-lg bg-emerald-50 px-3 py-1.5 font-mono text-xs font-semibold text-emerald-900 tabular-nums-inr"
+            >
+              Potential savings: {formatINR(metrics.potentialMonthlySavings)}/mo (
+              {formatINR(metrics.potentialYearlySavings)}/yr)
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* Cancel / Pause Guide */}
+      <section
+        aria-labelledby="cancel-guide-heading"
+        data-testid="cancel-guide"
+        className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <LifeBuoy className="h-5 w-5 text-accent" aria-hidden="true" />
+            <h2 id="cancel-guide-heading" className="text-base font-bold text-ink">
+              {cancelGuide.title}
+            </h2>
+          </div>
+          <span className="text-xs text-ink-muted">
+            Last checked: {formatFullDate(cancelGuide.lastChecked)}
+          </span>
+        </div>
+
+        <p className="mt-1.5 text-xs text-ink-muted">{cancelGuide.subtitle}</p>
+
+        <ol className="mt-4 space-y-2.5 text-sm text-ink">
+          {cancelGuide.steps.map((step, i) => (
+            <li key={i} className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent">
+                {i + 1}
+              </span>
+              <span className="leading-relaxed">{step}</span>
+            </li>
+          ))}
+        </ol>
+
+        {cancelGuide.note && (
+          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
+            {cancelGuide.note}
+          </p>
+        )}
+
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
+          <a
+            href={cancelGuide.officialUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-accent-soft px-3.5 py-2 text-xs font-semibold text-accent transition-colors hover:bg-teal-100"
           >
-            Keep
-          </button>
-          <button
-            type="button"
-            id="btn-intent-cancel"
-            onClick={() => void handleSetIntent('plan_to_cancel')}
-            className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              sub.userIntent === 'plan_to_cancel'
-                ? 'border-red-700 bg-red-700 text-white'
-                : 'border-slate-300 bg-white text-ink hover:bg-slate-50'
-            }`}
-          >
-            Plan to cancel
-          </button>
-          <button
-            type="button"
-            id="btn-intent-unsure"
-            onClick={() => void handleSetIntent('not_sure')}
-            className={`min-h-[40px] rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-              sub.userIntent === 'not_sure'
-                ? 'border-amber-700 bg-amber-700 text-white'
-                : 'border-slate-300 bg-white text-ink hover:bg-slate-50'
-            }`}
-          >
-            Not sure
-          </button>
+            {cancelGuide.officialLabel}
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+
+          {railFallbackGuide && (
+            <details className="w-full rounded-xl border border-slate-200 bg-canvas p-3 text-xs">
+              <summary className="cursor-pointer font-semibold text-ink">
+                Or stop it directly via {railFallbackGuide.title}
+              </summary>
+              <ol className="mt-2.5 list-decimal space-y-1.5 pl-5 text-ink-muted">
+                {railFallbackGuide.steps.map((s, i) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ol>
+            </details>
+          )}
         </div>
       </section>
 
@@ -245,16 +354,14 @@ function SubscriptionDetailContent() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
-            <div className="flex items-center gap-3">
-              <button
-                type="submit"
-                id="btn-save-edit"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
-              >
-                {savedNotice && <Check className="h-4 w-4" aria-hidden="true" />}
-                {savedNotice ? 'Saved' : 'Save changes'}
-              </button>
-            </div>
+            <button
+              type="submit"
+              id="btn-save-edit"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-hover"
+            >
+              {savedNotice && <Check className="h-4 w-4" aria-hidden="true" />}
+              {savedNotice ? 'Saved' : 'Save changes'}
+            </button>
 
             {sub.isManual ? (
               <button
