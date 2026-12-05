@@ -1,4 +1,4 @@
-const CACHE_NAME = 'autopay-tracker-v1';
+const CACHE_NAME = 'autopay-tracker-v2';
 
 const APP_SHELL_PATHS = [
   './',
@@ -6,6 +6,11 @@ const APP_SHELL_PATHS = [
   './import/',
   './subscription/',
   './settings/',
+  './index.txt',
+  './dashboard/index.txt',
+  './import/index.txt',
+  './subscription/index.txt',
+  './settings/index.txt',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -16,9 +21,12 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then(async (cache) => {
       for (const path of APP_SHELL_PATHS) {
         try {
-          await cache.add(new Request(path, { cache: 'reload' }));
+          const response = await fetch(new Request(path, { cache: 'reload' }));
+          if (response.ok) {
+            await cache.put(new Request(path), response);
+          }
         } catch {
-          // Ignore optional routes that don't exist yet during early builds.
+          // Ignore optional assets not present
         }
       }
       await self.skipWaiting();
@@ -73,19 +81,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets (_next/static, fonts, icons): cache first, populate cache on miss
+  // Static assets (_next/static, fonts, icons, RSC payloads): cache first with ignoreSearch fallback
   event.respondWith(
-    caches.match(request).then((cached) => {
+    caches.match(request).then(async (cached) => {
       if (cached) return cached;
-      return fetch(request)
-        .then((response) => {
-          if (response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => new Response('', { status: 504 }));
+      try {
+        const response = await fetch(request);
+        if (response.ok && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      } catch {
+        const ignoreSearchMatch = await caches.match(request, { ignoreSearch: true });
+        if (ignoreSearchMatch) return ignoreSearchMatch;
+        return new Response('', { status: 504 });
+      }
     })
   );
 });
