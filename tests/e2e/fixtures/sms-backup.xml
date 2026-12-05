@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<smses count="6">
+  <sms protocol="0" address="VM-HDFCBK" date="1759622400000" type="1" body="Alert: Rs.649.00 debited from HDFC Bank Credit Card XX4821 at NETFLIX.COM on 05-10-26 via Standing Instruction." />
+  <sms protocol="0" address="VM-HDFCBK" date="1762300800000" type="1" body="Alert: Rs.649.00 debited from HDFC Bank Credit Card XX4821 at NETFLIX.COM on 05-11-26 via Standing Instruction." />
+  <sms protocol="0" address="AX-ICICIB" date="1760400000000" type="1" body="ICICI Bank Acct XX7319 debited for Rs.139.00 on 14-10-26; UPI AutoPay to Spotify India." />
+  <sms protocol="0" address="AX-ICICIB" date="1763078400000" type="1" body="ICICI Bank Acct XX7319 debited for Rs.139.00 on 14-11-26; UPI AutoPay to Spotify India." />
+  <sms protocol="0" address="VM-HDFCBK" date="1763164800000" type="1" body="482910 is your OTP for Rs.649 at Netflix. Do not share." />
+  <sms protocol="0" address="+919999999999" date="1763164800000" type="2" body="Sent SMS ignored" />
+</smses>

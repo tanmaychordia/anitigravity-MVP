@@ -7,5 +7,5 @@
 - [x] **Phase 5:** Dashboard, subscription detail view, and edit/manual-add flows
 - [x] **Phase 6:** Renewal alerts (`.ics` export + Notification API + digest card) and cancel/pause guides + savings
 - [x] **Phase 7:** Privacy features (badge, JSON export/import, delete all), offline support, and accessibility pass
-- [ ] **Phase 8:** Full Playwright E2E suite (desktop + Pixel 7 + privacy + offline + axe), Lighthouse audit, final accuracy report
+- [x] **Phase 8:** Full Playwright E2E suite (desktop + Pixel 7 + privacy + offline + axe), Lighthouse audit, final accuracy report
 - [ ] **Phase 9:** Production deployment, complete README with screenshot & live link, clean-clone & mobile verification

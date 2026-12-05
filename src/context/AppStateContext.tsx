@@ -12,7 +12,6 @@ import { computeDashboardMetrics, type DashboardMetrics } from '@/lib/detect/ana
 import { detectRecurringSubscriptions } from '@/lib/detect';
 import { todayISO } from '@/lib/format';
 import { parseMessages } from '@/lib/parser';
-import { generateSampleDataset } from '@/lib/sample/dataset';
 import { clearStoredSnapshot, loadSnapshot, saveSnapshot } from '@/lib/storage/idb';
 import {
   createEmptySnapshot,
@@ -130,6 +129,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loadSampleData = useCallback(async (): Promise<ImportSummary> => {
+    const { generateSampleDataset } = await import('@/lib/sample/dataset');
     const sample = generateSampleDataset(referenceDate);
     const summary = computeSummary(sample.messages, {}, [], 'sample', sample.messages.length);
     const next: AppDataSnapshot = {
