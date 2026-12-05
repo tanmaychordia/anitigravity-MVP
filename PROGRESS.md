@@ -1,7 +1,7 @@
 # Build Progress
 
 - [x] **Phase 1:** Scaffold (Next.js + TS + Tailwind + Vitest + Playwright + CI + PWA shell) & pipeline verification
-- [ ] **Phase 2:** Sample dataset + merchant dictionary + rules-based parser + unit tests
+- [x] **Phase 2:** Sample dataset + merchant dictionary + rules-based parser + unit tests
 - [ ] **Phase 3:** Recurring detection + next-date prediction + unit tests + initial accuracy report
 - [ ] **Phase 4:** Storage layer (IndexedDB) + import flows (sample, paste, SMS Backup XML, bank statement CSV)
 - [ ] **Phase 5:** Dashboard, subscription detail view, and edit/manual-add flows
